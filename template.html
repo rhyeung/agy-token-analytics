@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token Analytics // Antigravity + Qwen</title>
+  <!-- Apache ECharts via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #111827;
+      --border: #1f2937;
+      --border-focus: #374151;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    a {
+      color: var(--cyan);
+      text-decoration: none;
+    }
+    .container {
+      width: 100%;
+      height: 100vh;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+    /* Top Header Bar */
+    .header {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 8px 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    /* Provider Tab Strip */
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border: 1px solid var(--border-focus);
+      border-radius: 5px;
+      background: #131b2e;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab:hover {
+      border-color: var(--cyan);
+      color: var(--text);
+    }
+    .tab .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+    .tab[data-provider="qwen"] .dot {
+      background: var(--purple);
+    }
+    .tab.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+      color: #fff;
+      font-weight: 700;
+    }
+    .tab.active .dot {
+      background: var(--cyan);
+    }
+    .tab[data-provider="qwen"].active {
+      border-color: var(--purple);
+      background: rgba(167, 139, 250, 0.14);
+    }
+    .tab[data-provider="qwen"].active .dot {
+      background: var(--purple);
+    }
+    .tabs-hint {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-tag {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .logo-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: #fff;
+    }
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid var(--border-focus);
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover {
+      background: #374151;
+      border-color: var(--cyan);
+    }
+    .btn-active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    input[type="date"], .search-input, .model-select {
+      background: #1f2937;
+      border: 1px solid var(--border-focus);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+    }
+    input[type="date"]:focus, .search-input:focus, .model-select:focus {
+      border-color: var(--cyan);
+    }
+    /* Slim Top KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1.15fr repeat(5, 1fr);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card.active-day-card {
+      border-left: 3px solid var(--cyan);
+      background: rgba(31, 41, 55, 0.45);
+    }
+    .kpi-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+    .kpi-val {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .kpi-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+    /* Main Symmetric 2-Column Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .left-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      height: 100%;
+      overflow-y: auto;
+    }
+    .right-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      height: 100%;
+    }
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    /* Compact Month Calendar */
+    .cal-month-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .cal-day-name {
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-dim);
+      font-weight: 600;
+      padding-bottom: 2px;
+    }
+    .cal-cell {
+      height: 36px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #131b2e;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 2px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .cal-cell:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+    .cal-cell.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+    .cal-cell.empty:hover {
+      transform: none;
+    }
+    .cal-cell.has-data {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+    .cal-cell.med-data {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .cal-cell.high-data {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+    .cal-cell.active-day {
+      outline: 2px solid var(--cyan);
+      border-color: var(--cyan);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+    }
+    .cal-num {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+    .cal-cell.active-day .cal-num {
+      color: #fff;
+    }
+    .cal-stars {
+      font-size: 8px;
+      letter-spacing: -1px;
+      color: var(--amber);
+      line-height: 1;
+      height: 9px;
+    }
+    .cal-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+    /* OpenRouter Cost Simulator */
+    .sim-card {
+      gap: 8px;
+      border-color: rgba(52, 211, 153, 0.3);
+      flex-shrink: 0;
+    }
+    .sim-badge {
+      background: rgba(52, 211, 153, 0.12);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .currency-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-focus);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .curr-btn {
+      background: #1f2937;
+      color: var(--text-muted);
+      border: none;
+      padding: 1px 6px;
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .curr-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan);
+    }
+    .curr-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .sim-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .search-input, .model-select {
+      width: 100%;
+    }
+    .sim-rates {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #0d1322;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 6px;
+      font-size: 10px;
+      text-align: center;
+    }
+    .rate-lbl {
+      color: var(--text-dim);
+      font-size: 9px;
+      display: block;
+    }
+    .rate-val {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .rate-val.rate-missing {
+      color: var(--amber);
+    }
+    .sim-totals {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .sim-box {
+      background: #131b2e;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 7px;
+    }
+    .sim-box-title {
+      font-size: 9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .sim-box-cost {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--emerald);
+      margin: 2px 0;
+    }
+    .sim-box-break {
+      font-size: 9px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+    /* Filter Card */
+    .filter-card {
+      flex: 1;
+      min-height: 150px;
+    }
+    .filter-chips {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 9px;
+      background: #1f2937;
+      border: 1px solid var(--border-focus);
+      border-radius: 5px;
+      font-size: 11px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .chip-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .chip.active {
+      border-color: currentColor;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .chip.inactive {
+      opacity: 0.4;
+      border-color: transparent;
+      background: #111827;
+      text-decoration: line-through;
+    }
+    .chip-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    /* Symmetric Chart Cards */
+    .chart-card {
+      flex: 1;
+      min-height: 0;
+      padding: 12px 16px;
+    }
+    .chart-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .chart-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+    .chart-box {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+    }
+    .empty-banner {
+      padding: 40px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 14px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+    @media (max-width: 1024px) {
+      .container {
+        height: auto;
+        overflow: visible;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .left-rail {
+        overflow-y: visible;
+      }
+      .chart-box {
+        min-height: 240px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="tabs" id="provider-tabs">
+        <span class="tabs-hint">tab switch swaps dataset + model list</span>
+      </div>
+      <div class="header-row">
+        <div class="logo-area">
+          <span class="logo-tag" id="logo-tag">AGY // METRICS</span>
+          <span class="logo-title" id="logo-title">Token Analytics</span>
+        </div>
+        <div class="nav-controls">
+          <button class="btn" id="btn-prev-year">&lt;&lt; Year</button>
+          <button class="btn" id="btn-prev-week">&lt; Week</button>
+          <button class="btn btn-active" id="btn-today">Today</button>
+          <button class="btn" id="btn-next-week">Week &gt;</button>
+          <button class="btn" id="btn-next-year">Year &gt;&gt;</button>
+          <input type="date" id="date-picker">
+        </div>
+      </div>
+    </header>
+
+    <!-- Slim Top KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi-card active-day-card">
+        <span class="kpi-title">Selected Day</span>
+        <span class="kpi-val" id="lbl-active-date" style="color: var(--cyan); font-size: 15px;">----</span>
+        <span class="kpi-sub" id="lbl-iso-week">ISO Week --</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title">Total Tokens</span>
+        <span class="kpi-val" id="kpi-total">0</span>
+        <span class="kpi-sub">Prompt + Cached + Out</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title">Fresh Prompt</span>
+        <span class="kpi-val" id="kpi-prompt" style="color: var(--cyan);">0</span>
+        <span class="kpi-sub">input_tokens</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title">Cached Tokens</span>
+        <span class="kpi-val" id="kpi-cached" style="color: var(--emerald);">0</span>
+        <span class="kpi-sub" id="kpi-cache-rate">Hit Rate: 0.0%</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title">Output Tokens</span>
+        <span class="kpi-val" id="kpi-output" style="color: var(--purple);">0</span>
+        <span class="kpi-sub">generation tokens</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-title">Turns</span>
+        <span class="kpi-val" id="kpi-turns" style="color: var(--amber);">0</span>
+        <span class="kpi-sub">model responses</span>
+      </div>
+    </div>
+
+    <!-- Main Symmetric 2-Column Workspace -->
+    <div class="workspace">
+      <!-- Left Rail -->
+      <aside class="left-rail">
+        <!-- 1. Compact Calendar -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="cal-month-title" id="cal-month-title">Month YYYY</div>
+            <div style="display: flex; gap: 4px;">
+              <button class="btn" style="padding: 2px 7px;" id="cal-prev-month">&lt;</button>
+              <button class="btn" style="padding: 2px 7px;" id="cal-next-month">&gt;</button>
+            </div>
+          </div>
+          <div class="cal-grid" id="cal-grid-container"></div>
+          <div class="cal-legend">
+            <span>★ Low</span>
+            <span>★★ Med</span>
+            <span>★★★ High</span>
+            <span style="color: var(--text-muted)">Hover = exact</span>
+          </div>
+        </div>
+
+        <!-- 2. OpenRouter What-If Cost Simulator -->
+        <div class="panel sim-card">
+          <div class="panel-header" style="margin-bottom: 2px;">
+            <span class="panel-title" style="color: var(--emerald);">OpenRouter Cost Simulator</span>
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              <div class="currency-toggle" id="currency-toggle">
+                <button class="curr-btn" data-curr="USD">USD</button>
+                <button class="curr-btn" data-curr="AUD">AUD</button>
+              </div>
+              <span class="sim-badge" id="sim-model-count">0 models</span>
+            </div>
+          </div>
+          <div class="sim-controls">
+            <input type="text" class="search-input" id="or-search" placeholder="Search OpenRouter model (e.g. claude, gemini, gpt)...">
+            <select class="model-select" id="or-select"></select>
+          </div>
+          <div class="sim-rates">
+            <div><span class="rate-lbl">Input / 1M</span><span class="rate-val" id="or-rate-in">$0.00</span></div>
+            <div><span class="rate-lbl">Cache / 1M</span><span class="rate-val" id="or-rate-cache">$0.00</span></div>
+            <div><span class="rate-lbl">Output / 1M</span><span class="rate-val" id="or-rate-out">$0.00</span></div>
+          </div>
+          <div class="sim-totals">
+            <div class="sim-box">
+              <div class="sim-box-title">Day</div>
+              <div class="sim-box-cost" id="sim-day-cost">$0.00</div>
+              <div class="sim-box-break" id="sim-day-break">In: $0.00<br>Cache: $0.00<br>Out: $0.00</div>
+            </div>
+            <div class="sim-box">
+              <div class="sim-box-title">Week</div>
+              <div class="sim-box-cost" id="sim-week-cost">$0.00</div>
+              <div class="sim-box-break" id="sim-week-break">In: $0.00<br>Cache: $0.00<br>Out: $0.00</div>
+            </div>
+            <div class="sim-box">
+              <div class="sim-box-title" id="sim-month-title">Month (Est)</div>
+              <div class="sim-box-cost" id="sim-month-cost">$0.00</div>
+              <div class="sim-box-break" id="sim-month-break">In: $0.00<br>Cache: $0.00<br>Out: $0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Local Model Filters -->
+        <div class="panel filter-card">
+          <div class="panel-header">
+            <span class="panel-title">Local Usage Filter</span>
+            <div style="display: flex; gap: 4px;">
+              <button class="btn" style="padding: 2px 6px; font-size: 10px;" id="btn-select-all">All</button>
+              <button class="btn" style="padding: 2px 6px; font-size: 10px;" id="btn-deselect-all">None</button>
+            </div>
+          </div>
+          <div class="filter-chips" id="filter-chips-container"></div>
+        </div>
+      </aside>
+
+      <!-- Right Stage: Symmetric Equal-Height Charts -->
+      <main class="right-stage">
+        <div class="panel chart-card">
+          <div class="panel-header">
+            <div class="chart-title">Weekly Overview (Mon – Sun)</div>
+            <div class="chart-sub">Click any bar to switch active day</div>
+          </div>
+          <div id="weekly-chart" class="chart-box"></div>
+        </div>
+
+        <div class="panel chart-card">
+          <div class="panel-header">
+            <div class="chart-title">Hourly Detail (00:00 – 23:00)</div>
+            <div class="chart-sub" id="hourly-subtitle">Breakdown for selected day</div>
+          </div>
+          <div id="hourly-chart" class="chart-box"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Embedded Payload
+    const DATA = __DATA_JSON__;
+
+    // Provider datasets
+    const PROVIDERS = (DATA.providers && typeof DATA.providers === 'object') ? DATA.providers : {};
+    function getProviderMeta(key) {
+      if (!key) {
+        return { label: 'No Data', badge: 'NO DATA // METRICS', empty: 'NO PROVIDER DATA AVAILABLE', color: '#888' };
+      }
+      const ds = PROVIDERS[key];
+      if (ds && typeof ds === 'object') {
+        return {
+          label: ds.display_name || key,
+          badge: ds.badge || `${key.toUpperCase()} // METRICS`,
+          empty: ds.empty_state || `NO ${key.toUpperCase()} TRANSCRIPTS DETECTED`,
+          color: ds.color || '#888'
+        };
+      }
+      return {
+        label: key,
+        badge: `${key.toUpperCase()} // METRICS`,
+        empty: `NO ${key.toUpperCase()} TRANSCRIPTS DETECTED`,
+        color: '#888'
+      };
+    }
+    let activeProvider = Object.keys(PROVIDERS)[0] || null;
+
+    function providerData() {
+      const ds = activeProvider ? PROVIDERS[activeProvider] : null;
+      return {
+        daily: (ds && ds.daily) || {},
+        hourly: (ds && ds.hourly) || {},
+        models: (ds && ds.models) || []
+      };
+    }
+
+    // State (provider-scoped; rebuilt on tab switch)
+    let activeFilters = new Set(providerData().models.map(m => m.key));
+    const orModels = Array.isArray(DATA.openrouter_models) ? DATA.openrouter_models : [];
+    let selectedOrId = orModels.length > 0 ? orModels[0].id : null;
+    const fxRates = (DATA.fx_rates && typeof DATA.fx_rates === 'object') ? DATA.fx_rates : { USD: 1.0 };
+    function parseFiniteRate(val) {
+      if (val === undefined || val === null || val === '' || typeof val === 'boolean') return null;
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    }
+    const parsedAud = parseFiniteRate(fxRates.AUD);
+    const hasAud = parsedAud !== null && parsedAud > 0;
+    let activeCurrency = hasAud ? 'AUD' : 'USD';
+
+    function formatLocalDate(d) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function parseLocalDate(dateStr) {
+      const parts = dateStr.split('-');
+      return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    }
+
+    let activeDate = (() => {
+      const dates = Object.keys(providerData().daily);
+      return dates.length > 0 ? dates.sort().pop() : formatLocalDate(new Date());
+    })();
+    let viewMonth = parseLocalDate(activeDate);
+
+    // Chart instances
+    let weeklyChart = null;
+    let hourlyChart = null;
+
+    // Helpers
+    function fmt(n) {
+      return (n || 0).toLocaleString();
+    }
+
+    function currMult() {
+      return activeCurrency === 'AUD' && hasAud ? parsedAud : 1.0;
+    }
+
+    function currSym() {
+      return activeCurrency === 'AUD' && hasAud ? 'A$' : '$';
+    }
+
+    function syncCurrencyButtons() {
+      const toggle = document.getElementById('currency-toggle');
+      toggle.title = hasAud ? `1 USD = ${parsedAud.toFixed(4)} AUD` : 'AUD rate unavailable';
+      toggle.querySelectorAll('.curr-btn').forEach(btn => {
+        const curr = btn.dataset.curr;
+        if (curr === 'AUD') {
+          btn.disabled = !hasAud;
+          btn.title = hasAud ? `1 USD = ${parsedAud.toFixed(4)} AUD` : 'AUD rate unavailable';
+        }
+        btn.classList.toggle('active', curr === activeCurrency);
+      });
+    }
+
+    function fmtMoney(v) {
+      const val = v * currMult();
+      if (!Number.isFinite(val) || val <= 0) return currSym() + '0.00';
+      return currSym() + (val < 0.01 ? val.toFixed(4) : val.toFixed(2));
+    }
+
+    function fmtRate1M(val) {
+      const n = parseFiniteRate(val);
+      return n === null ? 'N/A' : currSym() + (n * 1_000_000 * currMult()).toFixed(2);
+    }
+
+    function sumTokensForDates(dates) {
+      let prompt = 0, cached = 0, output = 0, total = 0, turns = 0;
+      const daily = providerData().daily;
+      dates.forEach(ds => {
+        for (const [key, m] of Object.entries(daily[ds] || {})) {
+          if (activeFilters.has(key)) {
+            prompt += m.input_tokens || 0;
+            cached += m.cache_read_tokens || 0;
+            output += m.output_tokens || 0;
+            total += m.total_tokens || 0;
+            turns += m.turns || 0;
+          }
+        }
+      });
+      return { prompt, cached, output, total, turns };
+    }
+
+    function renderOpenRouterOptions(query = '') {
+      const sel = document.getElementById('or-select');
+      const q = query.trim().toLowerCase();
+      const filtered = orModels.filter(m =>
+        !q || (m.id && m.id.toLowerCase().includes(q)) || (m.name && m.name.toLowerCase().includes(q))
+      );
+      document.getElementById('sim-model-count').textContent = `${filtered.length} models`;
+      sel.innerHTML = '';
+      if (filtered.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.disabled = true;
+        opt.selected = true;
+        opt.textContent = 'No matching models';
+        sel.appendChild(opt);
+        selectedOrId = null;
+        updateCostSimulator();
+        return;
+      }
+      filtered.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name || m.id;
+        if (m.id === selectedOrId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      if (!filtered.some(m => m.id === selectedOrId)) {
+        selectedOrId = filtered[0].id;
+        sel.value = selectedOrId;
+      }
+      updateCostSimulator();
+    }
+
+    function updateCostSimulator() {
+      const model = selectedOrId ? orModels.find(m => m.id === selectedOrId) : null;
+      const cacheRateEl = document.getElementById('or-rate-cache');
+      if (!model || !model.pricing) {
+        const activeDt = parseLocalDate(activeDate);
+        const daysInMonth = new Date(activeDt.getFullYear(), activeDt.getMonth() + 1, 0).getDate();
+        const z = currSym() + '0.00';
+        document.getElementById('sim-month-title').textContent = `Month (${daysInMonth}d)`;
+        document.getElementById('or-rate-in').textContent = 'N/A';
+        cacheRateEl.textContent = 'N/A';
+        cacheRateEl.classList.remove('rate-missing');
+        cacheRateEl.title = '';
+        document.getElementById('or-rate-out').textContent = 'N/A';
+        ['day', 'week', 'month'].forEach(scope => {
+          document.getElementById(`sim-${scope}-cost`).textContent = z;
+          document.getElementById(`sim-${scope}-break`).innerHTML = `In: ${z}<br>Cache: ${z}<br>Out: ${z}`;
+        });
+        return;
+      }
+
+      const pIn = parseFiniteRate(model.pricing.prompt) ?? 0;
+      const pCache = parseFiniteRate(model.pricing.input_cache_read);
+      const pOut = parseFiniteRate(model.pricing.completion) ?? 0;
+
+      document.getElementById('or-rate-in').textContent = fmtRate1M(model.pricing.prompt);
+      if (pCache !== null) {
+        cacheRateEl.textContent = fmtRate1M(model.pricing.input_cache_read);
+        cacheRateEl.classList.remove('rate-missing');
+        cacheRateEl.title = '';
+      } else {
+        cacheRateEl.textContent = `⚠ N/A (${currSym()}0)`;
+        cacheRateEl.classList.add('rate-missing');
+        cacheRateEl.title = 'Cache read pricing not published by OpenRouter for this model';
+      }
+      document.getElementById('or-rate-out').textContent = fmtRate1M(model.pricing.completion);
+
+      const calc = (tok) => {
+        const cIn = tok.prompt * pIn;
+        const cCache = pCache !== null ? tok.cached * pCache : 0;
+        const cOut = tok.output * pOut;
+        return { total: cIn + cCache + cOut, cIn, cCache, cOut };
+      };
+      const cacheBreakHtml = (cCache) => pCache !== null
+        ? `Cache: ${fmtMoney(cCache)}`
+        : `<span style="color: var(--amber);" title="Cache read pricing not published by OpenRouter">Cache: N/A</span>`;
+
+      const dayCost = calc(sumTokensForDates([activeDate]));
+      document.getElementById('sim-day-cost').textContent = fmtMoney(dayCost.total);
+      document.getElementById('sim-day-break').innerHTML =
+        `In: ${fmtMoney(dayCost.cIn)}<br>${cacheBreakHtml(dayCost.cCache)}<br>Out: ${fmtMoney(dayCost.cOut)}`;
+
+      const weekCost = calc(sumTokensForDates(getWeekRange(activeDate)));
+      document.getElementById('sim-week-cost').textContent = fmtMoney(weekCost.total);
+      document.getElementById('sim-week-break').innerHTML =
+        `In: ${fmtMoney(weekCost.cIn)}<br>${cacheBreakHtml(weekCost.cCache)}<br>Out: ${fmtMoney(weekCost.cOut)}`;
+
+      const activeDt = parseLocalDate(activeDate);
+      const daysInMonth = new Date(activeDt.getFullYear(), activeDt.getMonth() + 1, 0).getDate();
+      document.getElementById('sim-month-title').textContent = `Month (${daysInMonth}d)`;
+      document.getElementById('sim-month-cost').textContent = fmtMoney(dayCost.total * daysInMonth);
+      document.getElementById('sim-month-break').innerHTML =
+        `In: ${fmtMoney(dayCost.cIn * daysInMonth)}<br>${cacheBreakHtml(dayCost.cCache * daysInMonth)}<br>Out: ${fmtMoney(dayCost.cOut * daysInMonth)}`;
+    }
+
+    function getISOWeek(dateStr) {
+      const d = parseLocalDate(dateStr);
+      d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+      const yearStart = new Date(d.getFullYear(), 0, 1);
+      return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function getWeekRange(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const day = d.getDay() || 7; // 1 (Mon) to 7 (Sun)
+      d.setDate(d.getDate() - (day - 1));
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const cur = new Date(d);
+        cur.setDate(d.getDate() + i);
+        days.push(formatLocalDate(cur));
+      }
+      return days;
+    }
+
+    // Filter Chips
+    function renderFilterChips() {
+      const container = document.getElementById('filter-chips-container');
+      container.innerHTML = '';
+      const models = providerData().models;
+      if (models.length === 0) {
+        container.innerHTML = '<span style="color: var(--text-dim); font-size: 11px;">No models detected</span>';
+        return;
+      }
+      models.forEach(m => {
+        const chip = document.createElement('div');
+        const isActive = activeFilters.has(m.key);
+        chip.className = 'chip ' + (isActive ? 'active' : 'inactive');
+        chip.style.color = m.color;
+        chip.innerHTML = `<div class="chip-left"><span class="chip-dot" style="background:${m.color}"></span><span>${m.key}</span></div>`;
+        chip.onclick = () => {
+          if (activeFilters.has(m.key)) {
+            activeFilters.delete(m.key);
+          } else {
+            activeFilters.add(m.key);
+          }
+          renderFilterChips();
+          updateAllViews();
+        };
+        container.appendChild(chip);
+      });
+    }
+
+    // KPI Cards
+    function updateKPIs() {
+      const dayData = providerData().daily[activeDate] || {};
+      let prompt = 0, cached = 0, output = 0, total = 0, turns = 0;
+      for (const [key, metrics] of Object.entries(dayData)) {
+        if (activeFilters.has(key)) {
+          prompt += metrics.input_tokens || 0;
+          cached += metrics.cache_read_tokens || 0;
+          output += metrics.output_tokens || 0;
+          total += metrics.total_tokens || 0;
+          turns += metrics.turns || 0;
+        }
+      }
+      const promptTot = prompt + cached;
+      const hitRate = promptTot > 0 ? ((cached / promptTot) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpi-total').textContent = fmt(total);
+      document.getElementById('kpi-prompt').textContent = fmt(prompt);
+      document.getElementById('kpi-cached').textContent = fmt(cached);
+      document.getElementById('kpi-cache-rate').textContent = `Cache Hit Rate: ${hitRate}%`;
+      document.getElementById('kpi-output').textContent = fmt(output);
+      document.getElementById('kpi-turns').textContent = fmt(turns);
+
+      document.getElementById('lbl-active-date').textContent = activeDate;
+      document.getElementById('lbl-iso-week').textContent = `ISO Week ${getISOWeek(activeDate)}`;
+      document.getElementById('hourly-subtitle').textContent = `Breakdown for ${activeDate} (00:00 – 23:00)`;
+      document.getElementById('date-picker').value = activeDate;
+    }
+
+    // Calendar Heatmap Strip
+    function renderCalendarStrip() {
+      const container = document.getElementById('cal-grid-container');
+      container.innerHTML = '';
+      const daily = providerData().daily;
+      
+      const year = viewMonth.getFullYear();
+      const month = viewMonth.getMonth();
+      const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      document.getElementById('cal-month-title').textContent = `${monthNames[month]} ${year}`;
+
+      const dayHeaders = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      dayHeaders.forEach(dh => {
+        const el = document.createElement('div');
+        el.className = 'cal-day-name';
+        el.textContent = dh;
+        container.appendChild(el);
+      });
+
+      const firstDay = new Date(year, month, 1);
+      const startDay = (firstDay.getDay() || 7) - 1; // 0 for Mon
+      const lastDate = new Date(year, month + 1, 0).getDate();
+
+      // Empty cells before start
+      for (let i = 0; i < startDay; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'cal-cell empty';
+        container.appendChild(emptyCell);
+      }
+
+      // Compute deterministic active-day tertile thresholds in viewed month
+      const dayTotals = {};
+      const activeVals = [];
+      for (let d = 1; d <= lastDate; d++) {
+        const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayMap = daily[ds] || {};
+        let dayTok = 0;
+        for (const [k, m] of Object.entries(dayMap)) {
+          if (activeFilters.has(k)) dayTok += (m.total_tokens || 0);
+        }
+        dayTotals[ds] = dayTok;
+        if (dayTok > 0) activeVals.push(dayTok);
+      }
+      activeVals.sort((a, b) => a - b);
+      const nActive = activeVals.length;
+      const minVal = nActive > 0 ? activeVals[0] : 0;
+      const maxVal = nActive > 0 ? activeVals[nActive - 1] : 0;
+      const t1 = nActive >= 3 ? activeVals[Math.floor(nActive * 0.33)] : 0;
+      const t2 = nActive >= 3 ? activeVals[Math.floor(nActive * 0.66)] : 0;
+
+      // Date cells
+      for (let d = 1; d <= lastDate; d++) {
+        const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const cell = document.createElement('div');
+        cell.className = 'cal-cell';
+        if (ds === activeDate) cell.classList.add('active-day');
+
+        const dayTok = dayTotals[ds];
+        let stars = '';
+        if (dayTok > 0) {
+          if (nActive === 1 || minVal === maxVal) {
+            cell.classList.add('med-data');
+            stars = '★★';
+          } else if (nActive === 2) {
+            if (dayTok === maxVal) {
+              cell.classList.add('high-data');
+              stars = '★★★';
+            } else {
+              cell.classList.add('has-data');
+              stars = '★';
+            }
+          } else {
+            if (dayTok > t2) {
+              cell.classList.add('high-data');
+              stars = '★★★';
+            } else if (dayTok > t1) {
+              cell.classList.add('med-data');
+              stars = '★★';
+            } else {
+              cell.classList.add('has-data');
+              stars = '★';
+            }
+          }
+          cell.title = `${ds}: ${dayTok.toLocaleString()} tokens`;
+        } else {
+          cell.title = `${ds}: No usage`;
+        }
+
+        cell.innerHTML = `
+          <span class="cal-num">${d}</span>
+          <span class="cal-stars">${stars}</span>
+        `;
+
+        cell.onclick = () => {
+          activeDate = ds;
+          updateAllViews();
+        };
+        container.appendChild(cell);
+      }
+    }
+
+    // Weekly Chart (Level 2)
+    function renderWeeklyChart() {
+      const chartBox = document.getElementById('weekly-chart');
+      const models = providerData().models;
+      if (models.length === 0) {
+        chartBox.innerHTML = `<div class="empty-banner">> ${getProviderMeta(activeProvider).empty} &lt;</div>`;
+        return;
+      }
+      if (typeof echarts === 'undefined') {
+        chartBox.innerHTML = `<div class="empty-banner">> CHARTS UNAVAILABLE (ECHARTS CDN NOT LOADED) &lt;</div>`;
+        return;
+      }
+
+      if (!weeklyChart) {
+        weeklyChart = echarts.init(chartBox, 'dark');
+        weeklyChart.on('click', params => {
+          if (params.name) {
+            const dStr = params.name.split(' ')[0];
+            if (dStr && /^\\d{4}-\\d{2}-\\d{2}$/.test(dStr)) {
+              activeDate = dStr;
+              viewMonth = parseLocalDate(activeDate);
+              updateAllViews();
+            }
+          }
+        });
+      }
+
+      const weekDays = getWeekRange(activeDate);
+      const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const xLabels = weekDays.map((ds, idx) => `${ds} (${dayNames[idx]})`);
+
+      const series = models.filter(m => activeFilters.has(m.key)).map(m => {
+        const vals = weekDays.map(ds => {
+          const metrics = (providerData().daily[ds] || {})[m.key];
+          return metrics ? metrics.total_tokens : 0;
+        });
+        return {
+          name: m.key,
+          type: 'bar',
+          stack: 'total',
+          data: vals,
+          itemStyle: { color: m.color }
+        };
+      });
+
+      const option = {
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          backgroundColor: '#111827',
+          borderColor: '#374151',
+          textStyle: { color: '#f3f4f6', fontFamily: 'monospace', fontSize: 12 },
+          formatter: function(params) {
+            if (!params || params.length === 0) return '';
+            let tip = `<div style="font-weight:700; margin-bottom:6px; color:#38bdf8;">${params[0].axisValue}</div>`;
+            let sum = 0;
+            params.forEach(p => {
+              if (p.value > 0) {
+                tip += `<div style="display:flex; justify-content:space-between; gap:16px;">
+                  <span style="color:${p.color}">● ${p.seriesName}:</span>
+                  <span style="font-weight:600;">${p.value.toLocaleString()}</span>
+                </div>`;
+                sum += p.value;
+              }
+            });
+            tip += `<div style="margin-top:6px; border-top:1px solid #374151; padding-top:4px; display:flex; justify-content:space-between;">
+              <span style="color:#9ca3af;">Total:</span>
+              <span style="font-weight:700; color:#fff;">${sum.toLocaleString()}</span>
+            </div>`;
+            return tip;
+          }
+        },
+        grid: { left: 12, right: 20, top: 20, bottom: 24, containLabel: true },
+        xAxis: {
+          type: 'category',
+          data: xLabels,
+          axisLine: { lineStyle: { color: '#374151' } },
+          axisLabel: {
+            color: function(val) {
+              return val.startsWith(activeDate) ? '#38bdf8' : '#9ca3af';
+            },
+            fontWeight: function(val) {
+              return val.startsWith(activeDate) ? 'bold' : 'normal';
+            },
+            fontFamily: 'monospace'
+          }
+        },
+        yAxis: {
+          type: 'value',
+          axisLine: { lineStyle: { color: '#374151' } },
+          splitLine: { lineStyle: { color: '#1f2937' } },
+          axisLabel: { color: '#9ca3af', fontFamily: 'monospace' }
+        },
+        series: series.length > 0 ? series : [{ type: 'bar', data: [0,0,0,0,0,0,0] }]
+      };
+
+      weeklyChart.setOption(option, true);
+    }
+
+    // Hourly Chart (Level 3)
+    function renderHourlyChart() {
+      const chartBox = document.getElementById('hourly-chart');
+      const models = providerData().models;
+      if (models.length === 0) {
+        chartBox.innerHTML = `<div class="empty-banner">> ${getProviderMeta(activeProvider).empty} &lt;</div>`;
+        return;
+      }
+      if (typeof echarts === 'undefined') {
+        chartBox.innerHTML = `<div class="empty-banner">> CHARTS UNAVAILABLE (ECHARTS CDN NOT LOADED) &lt;</div>`;
+        return;
+      }
+
+      if (!hourlyChart) {
+        hourlyChart = echarts.init(chartBox, 'dark');
+      }
+
+      const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+      const xLabels = hours.map(h => `${h}:00`);
+      const dayHourly = providerData().hourly[activeDate] || {};
+
+      const series = models.filter(m => activeFilters.has(m.key)).map(m => {
+        const vals = hours.map(h => {
+          const metrics = (dayHourly[h] || {})[m.key];
+          return metrics ? metrics.total_tokens : 0;
+        });
+        return {
+          name: m.key,
+          type: 'bar',
+          stack: 'total',
+          data: vals,
+          itemStyle: { color: m.color }
+        };
+      });
+
+      const option = {
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          backgroundColor: '#111827',
+          borderColor: '#374151',
+          textStyle: { color: '#f3f4f6', fontFamily: 'monospace', fontSize: 12 },
+          formatter: function(params) {
+            if (!params || params.length === 0) return '';
+            const hourKey = params[0].axisValue.slice(0, 2);
+            let tip = `<div style="font-weight:700; margin-bottom:6px; color:#38bdf8;">${activeDate} @ ${params[0].axisValue}</div>`;
+            let hourTotal = 0, totalPrompt = 0, totalCached = 0, totalOutput = 0, totalTurns = 0;
+
+            params.forEach(p => {
+              const metrics = ((dayHourly[hourKey] || {})[p.seriesName]);
+              if (metrics && metrics.total_tokens > 0) {
+                const pTot = (metrics.input_tokens || 0) + (metrics.cache_read_tokens || 0);
+                const rate = pTot > 0 ? ((metrics.cache_read_tokens / pTot) * 100).toFixed(1) : '0.0';
+                tip += `<div style="margin-top:4px; padding:4px 0; border-bottom:1px dashed #1f2937;">
+                  <span style="color:${p.color}; font-weight:600;">● ${p.seriesName}</span>: ${metrics.total_tokens.toLocaleString()} tokens
+                  <div style="font-size:11px; color:#9ca3af; padding-left:12px;">
+                    Prompt: ${metrics.input_tokens.toLocaleString()} | Cached: ${metrics.cache_read_tokens.toLocaleString()} (${rate}%) | Out: ${metrics.output_tokens.toLocaleString()} | Turns: ${metrics.turns}
+                  </div>
+                </div>`;
+                hourTotal += metrics.total_tokens;
+                totalPrompt += metrics.input_tokens;
+                totalCached += metrics.cache_read_tokens;
+                totalOutput += metrics.output_tokens;
+                totalTurns += metrics.turns;
+              }
+            });
+
+            if (hourTotal > 0) {
+              const pTot = totalPrompt + totalCached;
+              const rate = pTot > 0 ? ((totalCached / pTot) * 100).toFixed(1) : '0.0';
+              tip += `<div style="margin-top:6px; padding-top:4px; border-top:1px solid #374151; font-weight:700;">
+                Hour Total: ${hourTotal.toLocaleString()} tokens (${totalTurns} turns, ${rate}% cache hit)
+              </div>`;
+            } else {
+              tip += `<div style="color:#6b7280; font-size:11px;">No model activity in this hour</div>`;
+            }
+            return tip;
+          }
+        },
+        grid: { left: 12, right: 20, top: 20, bottom: 24, containLabel: true },
+        xAxis: {
+          type: 'category',
+          data: xLabels,
+          axisLine: { lineStyle: { color: '#374151' } },
+          axisLabel: { color: '#9ca3af', fontFamily: 'monospace' }
+        },
+        yAxis: {
+          type: 'value',
+          axisLine: { lineStyle: { color: '#374151' } },
+          splitLine: { lineStyle: { color: '#1f2937' } },
+          axisLabel: { color: '#9ca3af', fontFamily: 'monospace' }
+        },
+        series: series.length > 0 ? series : [{ type: 'bar', data: new Array(24).fill(0) }]
+      };
+
+      hourlyChart.setOption(option, true);
+    }
+
+    function updateAllViews() {
+      updateKPIs();
+      renderCalendarStrip();
+      updateCostSimulator();
+      renderWeeklyChart();
+      renderHourlyChart();
+    }
+
+    // Navigation Listeners
+    document.querySelectorAll('#currency-toggle .curr-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (btn.disabled) return;
+        activeCurrency = btn.dataset.curr;
+        syncCurrencyButtons();
+        updateCostSimulator();
+      };
+    });
+    document.getElementById('or-search').oninput = (e) => renderOpenRouterOptions(e.target.value);
+    document.getElementById('or-select').onchange = (e) => {
+      selectedOrId = e.target.value;
+      updateCostSimulator();
+    };
+    document.getElementById('btn-today').onclick = () => {
+      activeDate = formatLocalDate(new Date());
+      viewMonth = parseLocalDate(activeDate);
+      updateAllViews();
+    };
+
+    document.getElementById('btn-prev-week').onclick = () => {
+      const d = parseLocalDate(activeDate);
+      d.setDate(d.getDate() - 7);
+      activeDate = formatLocalDate(d);
+      viewMonth = parseLocalDate(activeDate);
+      updateAllViews();
+    };
+
+    document.getElementById('btn-next-week').onclick = () => {
+      const d = parseLocalDate(activeDate);
+      d.setDate(d.getDate() + 7);
+      activeDate = formatLocalDate(d);
+      viewMonth = parseLocalDate(activeDate);
+      updateAllViews();
+    };
+
+    document.getElementById('btn-prev-year').onclick = () => {
+      const d = parseLocalDate(activeDate);
+      d.setFullYear(d.getFullYear() - 1);
+      activeDate = formatLocalDate(d);
+      viewMonth = parseLocalDate(activeDate);
+      updateAllViews();
+    };
+
+    document.getElementById('btn-next-year').onclick = () => {
+      const d = parseLocalDate(activeDate);
+      d.setFullYear(d.getFullYear() + 1);
+      activeDate = formatLocalDate(d);
+      viewMonth = parseLocalDate(activeDate);
+      updateAllViews();
+    };
+
+    document.getElementById('date-picker').onchange = (e) => {
+      if (e.target.value) {
+        activeDate = e.target.value;
+        viewMonth = parseLocalDate(activeDate);
+        updateAllViews();
+      }
+    };
+
+    document.getElementById('cal-prev-month').onclick = () => {
+      viewMonth.setDate(1);
+      viewMonth.setMonth(viewMonth.getMonth() - 1);
+      renderCalendarStrip();
+    };
+
+    document.getElementById('cal-next-month').onclick = () => {
+      viewMonth.setDate(1);
+      viewMonth.setMonth(viewMonth.getMonth() + 1);
+      renderCalendarStrip();
+    };
+
+    document.getElementById('btn-select-all').onclick = () => {
+      providerData().models.forEach(m => activeFilters.add(m.key));
+      renderFilterChips();
+      updateAllViews();
+    };
+
+    document.getElementById('btn-deselect-all').onclick = () => {
+      activeFilters.clear();
+      renderFilterChips();
+      updateAllViews();
+    };
+
+    window.addEventListener('resize', () => {
+      if (weeklyChart) weeklyChart.resize();
+      if (hourlyChart) hourlyChart.resize();
+    });
+
+    // Provider switch
+    function switchProvider(key) {
+      if (!PROVIDERS[key] || key === activeProvider) return;
+      activeProvider = key;
+
+      // Reset provider-scoped view state
+      activeFilters = new Set(providerData().models.map(m => m.key));
+      const dates = Object.keys(providerData().daily);
+      activeDate = dates.length > 0 ? dates.sort().pop() : formatLocalDate(new Date());
+      viewMonth = parseLocalDate(activeDate);
+
+      // Dispose instead of re-using: stale series/options must not leak across providers
+      if (weeklyChart) { weeklyChart.dispose(); weeklyChart = null; }
+      if (hourlyChart) { hourlyChart.dispose(); hourlyChart = null; }
+      document.getElementById('weekly-chart').innerHTML = '';
+      document.getElementById('hourly-chart').innerHTML = '';
+
+      document.querySelectorAll('#provider-tabs .tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.provider === activeProvider);
+      });
+      document.getElementById('logo-tag').textContent = getProviderMeta(activeProvider).badge;
+
+      renderFilterChips();
+      updateAllViews();
+    }
+
+    function renderProviderTabs() {
+      const container = document.getElementById('provider-tabs');
+      if (!container) return;
+      const hint = container.querySelector('.tabs-hint');
+      container.querySelectorAll('.tab').forEach(el => el.remove());
+      const keys = Object.keys(PROVIDERS);
+      keys.forEach(k => {
+        const meta = getProviderMeta(k);
+        const btn = document.createElement('button');
+        btn.className = 'tab' + (k === activeProvider ? ' active' : '');
+        btn.dataset.provider = k;
+        btn.id = `tab-${k}`;
+        btn.innerHTML = `<span class="dot" style="background:${meta.color}"></span>${meta.label}`;
+        btn.onclick = () => switchProvider(k);
+        if (hint) container.insertBefore(btn, hint);
+        else container.appendChild(btn);
+      });
+    }
+
+    // Boot
+    renderProviderTabs();
+    document.getElementById('logo-tag').textContent = getProviderMeta(activeProvider).badge;
+    if (activeProvider === null) {
+      const wk = document.getElementById('weekly-chart');
+      const hr = document.getElementById('hourly-chart');
+      if (wk) wk.innerHTML = `<div class="empty-banner">> ${getProviderMeta(null).empty} &lt;</div>`;
+      if (hr) hr.innerHTML = `<div class="empty-banner">> ${getProviderMeta(null).empty} &lt;</div>`;
+    } else {
+      renderFilterChips();
+      syncCurrencyButtons();
+      renderOpenRouterOptions();
+      updateAllViews();
+    }
+  </script>
+</body>
+</html>
