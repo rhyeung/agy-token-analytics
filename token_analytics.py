@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """
-Antigravity Token Analytics & Visualisation Dashboard.
+Token Analytics & Visualisation Dashboard (Multi-CLI).
 
 A zero-dependency Python CLI tool that parses, aggregates, and caches conversation
-transcript logs from ~/.qwen/projects/** into a local SQLite database,
-and generates a terminal dark-mode interactive HTML report with Apache ECharts (loaded from CDN).
-
-This is a copy of the Antigravity Token Analytics script, extended to support a second
-provider tab for Qwen Code usage alongside a read-only Antigravity snapshot.
+transcript logs from supported AI coding CLIs (Antigravity and Qwen Code) into a
+unified SQLite database (~/.local/share/token-analytics/db.sqlite3), and generates
+a terminal dark-mode interactive HTML report with Apache ECharts (loaded from CDN).
 """
 
 import argparse
